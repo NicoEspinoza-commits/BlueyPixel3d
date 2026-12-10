@@ -53,6 +53,20 @@ public static class GameBuilder
         Debug.Log("Juego 3D construido.");
     }
 
+    // Agrega DeadlyObstacle a los prefabs existentes sin regenerar el nivel
+    public static void AddDeadlyToPrefabs()
+    {
+        foreach (var name in new[] { "Pillar", "SpinBar" })
+        {
+            string path = $"{Root}/Prefabs/{name}.prefab";
+            var root = PrefabUtility.LoadPrefabContents(path);
+            if (root.GetComponent<DeadlyObstacle>() == null) root.AddComponent<DeadlyObstacle>();
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+        Debug.Log("DeadlyObstacle agregado");
+    }
+
     [MenuItem("Herramientas/3 Build Windows")]
     public static void BuildWindows()
     {
@@ -203,6 +217,7 @@ public static class GameBuilder
         bar.GetComponent<Renderer>().sharedMaterial = mBar;
         bar.AddComponent<Rigidbody>().isKinematic = true;
         Set(bar.AddComponent<Rotator>(), "rotationSpeed", new Vector3(0f, 70f, 0f));
+        bar.AddComponent<DeadlyObstacle>(); // mata al tocarla
         pSpinBar = SavePrefab(bar);
 
         // Pilar (obstáculo fijo)
@@ -210,6 +225,7 @@ public static class GameBuilder
         pillar.name = "Pillar";
         pillar.transform.localScale = new Vector3(1.2f, 1.5f, 1.2f);
         pillar.GetComponent<Renderer>().sharedMaterial = mPillar;
+        pillar.AddComponent<DeadlyObstacle>(); // mata al tocarlo
         pPillar = SavePrefab(pillar);
     }
 
@@ -257,17 +273,25 @@ public static class GameBuilder
     static void CreateLevel1()
     {
         EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        // Cielo: skybox procedural azul (también bajo el horizonte, para que el fondo sea cielo)
+        var sky = new Material(Shader.Find("Skybox/Procedural"));
+        sky.SetColor("_SkyTint", new Color(0.35f, 0.6f, 1f));
+        sky.SetColor("_GroundColor", new Color(0.55f, 0.78f, 1f));
+        sky.SetFloat("_AtmosphereThickness", 0.7f);
+        AssetDatabase.DeleteAsset($"{Root}/Materials/Sky.mat");
+        AssetDatabase.CreateAsset(sky, $"{Root}/Materials/Sky.mat");
+        RenderSettings.skybox = sky;
         var cam = Camera.main;
         NewMusic();
 
         // ===== Escenario 1 =====
         var zone1 = new GameObject("Escenario1").transform;
         Block("Suelo", new Vector3(0, -0.5f, 0), new Vector3(20, 1, 20), mGrass, zone1);
-        Block("Muro Oeste", new Vector3(-10.5f, 0.75f, 0), new Vector3(1, 1.5f, 20), mWall, zone1);
-        Block("Muro Este", new Vector3(10.5f, 0.75f, 0), new Vector3(1, 1.5f, 20), mWall, zone1);
-        Block("Muro Sur", new Vector3(0, 0.75f, -10.5f), new Vector3(22, 1.5f, 1), mWall, zone1);
-        Block("Muro Norte Izq", new Vector3(-6.5f, 0.75f, 10.5f), new Vector3(9, 1.5f, 1), mWall, zone1);
-        Block("Muro Norte Der", new Vector3(6.5f, 0.75f, 10.5f), new Vector3(9, 1.5f, 1), mWall, zone1);
+        Block("Muro Oeste", new Vector3(-10.5f, 1.5f, 0), new Vector3(1, 3f, 20), mWall, zone1);
+        Block("Muro Este", new Vector3(10.5f, 1.5f, 0), new Vector3(1, 3f, 20), mWall, zone1);
+        Block("Muro Sur", new Vector3(0, 1.5f, -10.5f), new Vector3(22, 3f, 1), mWall, zone1);
+        Block("Muro Norte Izq", new Vector3(-6.5f, 1.5f, 10.5f), new Vector3(9, 3f, 1), mWall, zone1);
+        Block("Muro Norte Der", new Vector3(6.5f, 1.5f, 10.5f), new Vector3(9, 3f, 1), mWall, zone1);
         Block("Barrera A", new Vector3(-5.5f, 0.75f, -4), new Vector3(7, 1.5f, 1), mWall, zone1);
         Block("Barrera B", new Vector3(5.5f, 0.75f, 4), new Vector3(7, 1.5f, 1), mWall, zone1);
         Block("Plataforma", new Vector3(-6, 0.75f, 5), new Vector3(3, 1.5f, 3), mPlatform, zone1);
@@ -295,11 +319,11 @@ public static class GameBuilder
         // ===== Escenario 2 =====
         var zone2 = new GameObject("Escenario2").transform;
         Block("Suelo", new Vector3(0, -0.5f, 33), new Vector3(20, 1, 20), mSand, zone2);
-        Block("Muro Oeste", new Vector3(-10.5f, 0.75f, 33), new Vector3(1, 1.5f, 20), mWall, zone2);
-        Block("Muro Este", new Vector3(10.5f, 0.75f, 33), new Vector3(1, 1.5f, 20), mWall, zone2);
-        Block("Muro Norte", new Vector3(0, 0.75f, 43.5f), new Vector3(22, 1.5f, 1), mWall, zone2);
-        Block("Muro Sur Izq", new Vector3(-6.25f, 0.75f, 22.5f), new Vector3(9.5f, 1.5f, 1), mWall, zone2);
-        Block("Muro Sur Der", new Vector3(6.25f, 0.75f, 22.5f), new Vector3(9.5f, 1.5f, 1), mWall, zone2);
+        Block("Muro Oeste", new Vector3(-10.5f, 1.5f, 33), new Vector3(1, 3f, 20), mWall, zone2);
+        Block("Muro Este", new Vector3(10.5f, 1.5f, 33), new Vector3(1, 3f, 20), mWall, zone2);
+        Block("Muro Norte", new Vector3(0, 1.5f, 43.5f), new Vector3(22, 3f, 1), mWall, zone2);
+        Block("Muro Sur Izq", new Vector3(-6.25f, 1.5f, 22.5f), new Vector3(9.5f, 3f, 1), mWall, zone2);
+        Block("Muro Sur Der", new Vector3(6.25f, 1.5f, 22.5f), new Vector3(9.5f, 3f, 1), mWall, zone2);
         foreach (var p in new[] { new Vector3(-6, 1.5f, 28), new Vector3(-2, 1.5f, 30), new Vector3(2, 1.5f, 28),
                                   new Vector3(6, 1.5f, 30), new Vector3(-4, 1.5f, 35), new Vector3(0, 1.5f, 34), new Vector3(4, 1.5f, 35) })
             Spawn(pPillar, p, zone2);
@@ -321,9 +345,9 @@ public static class GameBuilder
         kill.AddComponent<KillZone>();
 
         // Jugador y cámara
-        var player = Spawn(pPlayer, new Vector3(0, 0.5f, -8), null);
-        cam.transform.position = player.transform.position + new Vector3(0, 9, -9);
-        cam.transform.rotation = Quaternion.Euler(45, 0, 0);
+        var player = Spawn(pPlayer, new Vector3(0, 0.5f, -7), null);
+        cam.transform.position = player.transform.position + new Vector3(0, 12, -8);
+        cam.transform.rotation = Quaternion.Euler(56, 0, 0);
         Set(cam.gameObject.AddComponent<CameraFollow>(), "target", player.transform);
 
         // ===== UI =====

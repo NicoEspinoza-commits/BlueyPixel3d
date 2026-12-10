@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 5972621761992862144}
   - component: {fileID: 1337335395309885034}
   - component: {fileID: 1564925658677089479}
+  - component: {fileID: 2141559847493205185}
   m_Layer: 0
   m_Name: SpinBar
   m_TagString: Untagged
@@ -153,3 +154,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Rotator
   rotationSpeed: {x: 0, y: 70, z: 0}
+--- !u!114 &2141559847493205185
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226348035982173963}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c3a234d5aa0cd03459a3d900cd36a8a3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeadlyObstacle

@@ -10,7 +10,7 @@ Se controla con teclado y se ejecuta abriendo `Build/BlueyPixel3D.exe`, sin inst
 | Elemento | Decisión |
 |---|---|
 | Unity | 6000.2.3f1 |
-| Pipeline | URP 3D (`PC_RPAsset` / `PC_Renderer`), materiales *URP/Lit* y luz direccional con sombras |
+| Pipeline | URP 3D (`PC_RPAsset` / `PC_Renderer`), materiales *URP/Lit*, luz direccional con sombras y **Skybox procedural** de cielo |
 | UI | Canvas (Screen Space Overlay + Canvas Scaler 1920×1080) con **TextMeshPro** |
 | Input | Input System (`Keyboard.current`) |
 
@@ -25,7 +25,7 @@ Assets/_Game/
 ## Cumplimiento de la rúbrica
 | Requisito | Implementación |
 |---|---|
-| **A. Obstáculos 3D** | Barreras y muros (cubos con material), plataforma elevada, barra giratoria (`SpinBar` + `Rotator`), pilares y bloques móviles (`Pusher` + `MovingObstacle`, Rigidbody cinemático que empuja al jugador). Todos tienen collider. |
+| **A. Obstáculos 3D** | Barreras y muros de 3 m de alto (cubos con material), plataforma elevada, barra giratoria (`SpinBar` + `Rotator`), pilares, bloques móviles (`Pusher` + `MovingObstacle`, Rigidbody cinemático que empuja al jugador). Todos tienen collider. La barra giratoria y los pilares son **mortales** (`DeadlyObstacle`): tocarlos es Game Over. |
 | **B. Moneda 3D** | Cilindro delgado con material dorado, giro con el script `Rotator` y prefab `Coin` (trigger). |
 | **C. UI con TextMeshPro** | Contador "Monedas: X / 10" en tiempo real, arriba a la izquierda, sobre un panel semitransparente. |
 | **D. Victoria** | `GameManager` cuenta las monedas al iniciar. Al recogerlas todas, activa por código el panel "¡Ganaste! Monedas recolectadas: X" y detiene al jugador y el tiempo. |
@@ -64,6 +64,7 @@ Paquetes oficiales de Unity: URP, Input System, uGUI y TextMeshPro. Sin assets e
 | Pasar al escenario 2 sin completar el 1 | Puerta que se abre solo con 5 monedas |
 | Ganar o perder dos veces | Bandera `gameEnded` en `GameManager` |
 | Caer del mapa sin consecuencia | `KillZone` bajo el nivel |
+| Obstáculos sin consecuencia (se podían ignorar) | Barra giratoria y pilares con `DeadlyObstacle` (`OnCollisionEnter` → `LoseGame`) |
 | Contador de monedas desactualizado si se agregan más | El total se cuenta automáticamente con `FindObjectsByType<Coin>` |
 
 ## Uso de herramientas de IA
