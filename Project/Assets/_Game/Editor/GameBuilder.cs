@@ -53,6 +53,171 @@ public static class GameBuilder
         Debug.Log("Juego 3D construido.");
     }
 
+    // Texturas pixel art: cactus (pilares) y bloques de tierra (barreras y plataforma del escenario 1)
+    public static void ApplyTextures()
+    {
+        Directory.CreateDirectory($"{Root}/Textures");
+        Color green = new Color(0.2f, 0.62f, 0.25f), darkGreen = new Color(0.12f, 0.45f, 0.18f);
+        Color brown = new Color(0.55f, 0.35f, 0.2f), darkBrown = new Color(0.4f, 0.24f, 0.12f), stone = new Color(0.62f, 0.5f, 0.38f);
+
+        // Cactus: verde con franjas verticales y puntos negros (espinas)
+        var cactusTex = MakeTexture("Cactus", (x, y) =>
+        {
+            if ((x % 8 == 2 || x % 8 == 6) && y % 4 == (x % 8 == 2 ? 1 : 3)) return Color.black;
+            return x % 8 == 0 ? darkGreen : green;
+        });
+        // Tierra: café con manchas oscuras y piedritas claras
+        var dirtTex = MakeTexture("Dirt", (x, y) =>
+        {
+            int n = (x * 7 + y * 13 + x * y) % 17;
+            if (n == 0 || n == 5) return darkBrown;
+            if (n == 9) return stone;
+            return brown;
+        });
+
+        var cactus = TexturedMat("Cactus", cactusTex, new Vector2(3, 2));
+        var dirt = TexturedMat("DirtBlock", dirtTex, new Vector2(3, 1));
+
+        // Pilares (prefab): material de cactus
+        string pillarPath = $"{Root}/Prefabs/Pillar.prefab";
+        var pillar = PrefabUtility.LoadPrefabContents(pillarPath);
+        pillar.GetComponent<Renderer>().sharedMaterial = cactus;
+        PrefabUtility.SaveAsPrefabAsset(pillar, pillarPath);
+        PrefabUtility.UnloadPrefabContents(pillar);
+
+        // Bloques interiores del escenario 1: material de tierra
+        var scene = EditorSceneManager.OpenScene($"{Root}/Scenes/Level1.unity");
+        var zone1 = GameObject.Find("Escenario1").transform;
+        foreach (var name in new[] { "Barrera A", "Barrera B", "Plataforma" })
+            zone1.Find(name).GetComponent<Renderer>().sharedMaterial = dirt;
+        EditorSceneManager.SaveScene(scene);
+        Debug.Log("Texturas aplicadas");
+    }
+
+    static Texture2D MakeTexture(string name, Func<int, int, Color> pixel)
+    {
+        var tex = new Texture2D(16, 16);
+        for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 16; x++)
+                tex.SetPixel(x, y, pixel(x, y));
+        string path = $"{Root}/Textures/{name}.png";
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        AssetDatabase.ImportAsset(path);
+        var imp = (TextureImporter)AssetImporter.GetAtPath(path);
+        imp.filterMode = FilterMode.Point; // bordes nítidos (pixel art)
+        imp.textureCompression = TextureImporterCompression.Uncompressed;
+        imp.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
+    static Material TexturedMat(string name, Texture2D tex, Vector2 tiling)
+    {
+        var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        m.SetTexture("_BaseMap", tex);
+        m.SetTextureScale("_BaseMap", tiling);
+        m.SetColor("_BaseColor", Color.white);
+        m.SetFloat("_Smoothness", 0.1f);
+        string path = $"{Root}/Materials/{name}.mat";
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(m, path);
+        return m;
+    }
+
+    // Bloques de tierra con capa de césped arriba (texturas suaves, no pixeladas)
+    public static void ApplyGrassDirtBlocks()
+    {
+        Color dirtA = new Color(0.45f, 0.29f, 0.17f), dirtB = new Color(0.6f, 0.4f, 0.24f);
+        Color grassA = new Color(0.22f, 0.55f, 0.2f), grassB = new Color(0.4f, 0.72f, 0.3f);
+
+        var dirtTex = MakeSmoothTexture("DirtSmooth", dirtA, dirtB, 6f, 0.12f);
+        var grassTex = MakeSmoothTexture("GrassSmooth", grassA, grassB, 10f, 0.05f);
+        var dirt = TexturedMat("DirtBlock", dirtTex, new Vector2(2, 1));
+        var grass = TexturedMat("GrassTop", grassTex, new Vector2(2, 1));
+
+        var scene = EditorSceneManager.OpenScene($"{Root}/Scenes/Level1.unity");
+        var zone1 = GameObject.Find("Escenario1").transform;
+        foreach (var name in new[] { "Barrera A", "Barrera B", "Plataforma" })
+        {
+            var block = zone1.Find(name);
+            block.GetComponent<Renderer>().sharedMaterial = dirt;
+
+            // Capa de césped: cubo delgado encima, un poco más ancho (sin collider propio)
+            var old = block.Find("Cesped");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var top = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            top.name = "Cesped";
+            Object.DestroyImmediate(top.GetComponent<BoxCollider>());
+            top.GetComponent<Renderer>().sharedMaterial = grass;
+            top.transform.SetParent(block, false);
+            float h = 0.25f / block.localScale.y;            // 25 cm de césped
+            top.transform.localScale = new Vector3(1.04f, h, 1.04f);
+            top.transform.localPosition = new Vector3(0, 0.5f - h / 2f + 0.01f, 0);
+        }
+        EditorSceneManager.SaveScene(scene);
+        Debug.Log("Bloques con cesped aplicados");
+    }
+
+    // Textura 128x128 con ruido Perlin (suave) y filtro bilineal
+    static Texture2D MakeSmoothTexture(string name, Color a, Color b, float scale, float spots)
+    {
+        const int size = 128;
+        var tex = new Texture2D(size, size);
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = x / (float)size, v = y / (float)size;
+                float n = Mathf.PerlinNoise(u * scale, v * scale) * 0.7f + Mathf.PerlinNoise(u * scale * 4, v * scale * 4) * 0.3f;
+                Color c = Color.Lerp(a, b, n);
+                if (Mathf.PerlinNoise(u * 40 + 100, v * 40 + 100) < spots + 0.2f) c *= 0.8f; // manchas suaves
+                c.a = 1f;
+                tex.SetPixel(x, y, c);
+            }
+        string path = $"{Root}/Textures/{name}.png";
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        AssetDatabase.ImportAsset(path);
+        var imp = (TextureImporter)AssetImporter.GetAtPath(path);
+        imp.filterMode = FilterMode.Bilinear; // suave, no pixelado
+        imp.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
+    // Cactus con textura suave: verde con costillas verticales y espinas negras redondas
+    public static void ApplySmoothCactus()
+    {
+        const int size = 128;
+        Color light = new Color(0.35f, 0.7f, 0.3f), dark = new Color(0.15f, 0.45f, 0.18f);
+        var tex = new Texture2D(size, size);
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = x / (float)size, v = y / (float)size;
+                float rib = (Mathf.Sin(u * Mathf.PI * 2 * 8) + 1f) / 2f;           // 8 costillas verticales
+                float n = Mathf.PerlinNoise(u * 8, v * 8) * 0.25f;
+                Color c = Color.Lerp(dark, light, rib * 0.8f + n);
+                // Espinas: puntos negros sobre cada costilla
+                float cx = (Mathf.Floor(u * 8) + 0.5f) / 8f;
+                float cy = (Mathf.Floor(v * 6 + (Mathf.Floor(u * 8) % 2) * 0.5f) + 0.5f - (Mathf.Floor(u * 8) % 2) * 0.5f) / 6f;
+                float d = Vector2.Distance(new Vector2(u, v), new Vector2(cx, cy)) * size;
+                if (d < 3f) c = Color.Lerp(Color.black, c, Mathf.Clamp01(d - 2f));
+                c.a = 1f;
+                tex.SetPixel(x, y, c);
+            }
+        string path = $"{Root}/Textures/CactusSmooth.png";
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        AssetDatabase.ImportAsset(path);
+        var imp = (TextureImporter)AssetImporter.GetAtPath(path);
+        imp.filterMode = FilterMode.Bilinear;
+        imp.SaveAndReimport();
+
+        // Se modifica el material existente (los pilares ya lo usan)
+        var mat = AssetDatabase.LoadAssetAtPath<Material>($"{Root}/Materials/Cactus.mat");
+        mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(path));
+        mat.SetTextureScale("_BaseMap", new Vector2(1, 1));
+        EditorUtility.SetDirty(mat);
+        AssetDatabase.SaveAssets();
+        Debug.Log("Cactus suavizado");
+    }
+
     // Agrega DeadlyObstacle a los prefabs existentes sin regenerar el nivel
     public static void AddDeadlyToPrefabs()
     {
