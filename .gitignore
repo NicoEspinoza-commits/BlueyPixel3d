@@ -1,0 +1,13 @@
+# Carpetas que Unity regenera solo
+Project/[Ll]ibrary/
+Project/[Tt]emp/
+Project/[Oo]bj/
+Project/[Ll]ogs/
+Project/[Uu]ser[Ss]ettings/
+Project/.vs/
+Project/.vscode/
+Project/*.csproj
+Project/*.sln
+
+# Depuración del build (no se distribuye)
+Build/*_BurstDebugInformation_DoNotShip/
